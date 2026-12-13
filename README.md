@@ -6,7 +6,7 @@
 
 <h4 align="center">
   &#9654; <a href="https://navigatorslab.com/Playwright-Trace-Forensics"><strong>Open on navigatorslab.com/Playwright-Trace-Forensics</strong></a> &mdash; free, MIT open source, zero sign-up, nothing uploaded<br>
-  <a href="https://navigatorslab.com/tools/playwrighttrace.html">Direct Tool URL</a> &middot; <a href="https://kayforkind.github.io/NavigatorsLab-Playwright-Trace-Forensics/demo.html">Run on GitHub Pages</a> &middot; <a href="./demo.mp4">🎬 Watch Walkthrough Video (demo.mp4)</a>
+  <a href="https://navigatorslab.com/#catalogplaywrighttrace.html">Direct Tool URL</a> &middot; <a href="https://kayforkind.github.io/NavigatorsLab-Playwright-Trace-Forensics/demo.html">Run on GitHub Pages</a> &middot; <a href="./demo.mp4">🎬 Watch Walkthrough Video (demo.mp4)</a>
 </h4>
 
 ![Playwright Trace Forensics Hero Preview](poster.jpg)
@@ -19,7 +19,7 @@
 
 ## 🎬 Live Walkthrough Video
 
-- **1280×720 Walkthrough Video:** [`demo.mp4`](./demo.mp4) (also hosted at [`https://navigatorslab.com/tools/videos/playwrighttrace.mp4`](https://navigatorslab.com/tools/videos/playwrighttrace.mp4))
+- **1280×720 Walkthrough Video:** [`demo.mp4`](./demo.mp4) (also hosted at [`https://navigatorslab.com/#catalogvideos/playwrighttrace.mp4`](https://navigatorslab.com/#catalogvideos/playwrighttrace.mp4))
 - **Visual Identity:** Forensic Flight-Recorder Lab (Dark Avionics Slate & Phosphor Cyan)
 
 ![Playwright Trace Forensics Live Diagnostic Interface](shot.png)
@@ -177,4 +177,5 @@ if (report.case.gate === 'Blocked') process.exit(1);
 | 🏗️ **Migration Rig** | Catch ACCESS EXCLUSIVE write locks, checksum drift & broken DB rollbacks offline | [Open](https://navigatorslab.com/Migration-Rig) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Migration-Rig) |
 | 📐 **Contract Harness** | Brokerless consumer-vs-provider JSON contract verifier for breaking renames & enums | [Open](https://navigatorslab.com/Contract-Harness) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Contract-Harness) |
 | 📡 **Flake Radar** | Expose retry-masked CI flakes, compute transition entropy & enforce quarantine SLAs | [Open](https://navigatorslab.com/Flake-Radar) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Flake-Radar) |
-| 🧭 **Full NavigatorsLab Tools Hub** | 30+ free local-first browser tools + AI MCP endpoint | [Open](https://navigatorslab.com/tools/) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Tools) |
+| 📖 **Playwright Trace Forensics Guide** | Full 4-step workflow guide, specs & conceptual architecture | [Guide](https://navigatorslab.com/apps/playwright-trace-forensics/) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Playwright-Trace-Forensics) |
+| 🧭 **All 29 NavigatorsLab Tools** | Explore all Dev & QA sandboxes, privacy utilities & studios | [Catalog](https://navigatorslab.com/#catalog) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Tools) |
