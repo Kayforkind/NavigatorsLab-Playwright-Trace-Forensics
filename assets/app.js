@@ -4,6 +4,7 @@
   const Tool = window.Tool;
   const spec = Tool.SPEC;
   const presetBar = document.getElementById('preset-bar');
+  const inputDeck = document.getElementById('input-deck');
   const fields = document.getElementById('fields');
   const output = document.getElementById('result');
   const status = document.getElementById('status');
@@ -11,12 +12,13 @@
   const sampleBtn = document.getElementById('load-sample');
   const clearBtn = document.getElementById('clear');
 
-  const INTERACTIVE_ACTIONS = ['click', 'fill', 'check', 'press'];
+  const INTERACTIVE_ACTIONS = ['click', 'fill', 'check', 'press', 'dblclick', 'tap', 'uncheck'];
   const BRITTLE_RE = /nth-child|nth-of-type|\/\/|\.css-[a-z0-9]{4,}|>\s*div\s*>/i;
-  const ARIA_RE = /^(role=|getByRole|getByLabel|getByPlaceholder|getByText|\[aria-)/i;
+  const ARIA_RE = /^(?:internal:)?(role=|label=|placeholder=|text=|testid=|getByRole|getByLabel|getByPlaceholder|getByText|\[aria-)/i;
 
   let lastResult = null;
   let lastInput = null;
+  let lastSourceUri = 'sample.json';
   let lastSteps = [];
   let activeSeverity = 'all';
   let selectedStep = null;
@@ -182,6 +184,8 @@
     }
     if (item.isDeadClick) score -= 24;
     if (item.isHttp5xx || item.consoleErrors > 0) score -= 12;
+    if (item.retryCount >= 2) score -= Math.min(20, item.retryCount * 5);
+    if (item.strictModeViolation) score -= 22;
     score = Math.max(8, Math.min(100, score));
     if (score >= 85) {
       return {
@@ -194,14 +198,18 @@
     return { score, label: score + '/100 · Fragile', tone: 'is-coral' };
   }
 
-  function parseTraceSteps(input, domainRows) {
-    let rawRecords = [];
-    try {
-      const parsed = typeof input === 'string' ? JSON.parse(input) : input;
-      if (Array.isArray(parsed)) rawRecords = parsed;
-      else if (parsed && Array.isArray(parsed.records)) rawRecords = parsed.records;
-    } catch (_) {
-      rawRecords = [];
+  function parseTraceSteps(input, domainRows, parsedRecords) {
+    let rawRecords = Array.isArray(parsedRecords) ? parsedRecords : [];
+    if (!rawRecords.length) {
+      try {
+        const parsed = typeof input === 'string'
+          ? (Tool.parseExternalFormat ? Tool.parseExternalFormat(input) : JSON.parse(input))
+          : input;
+        if (Array.isArray(parsed)) rawRecords = parsed;
+        else if (parsed && Array.isArray(parsed.records)) rawRecords = parsed.records;
+      } catch (_) {
+        rawRecords = [];
+      }
     }
 
     const rows = Array.isArray(domainRows) ? domainRows : [];
@@ -224,6 +232,10 @@
       const consoleErrors = Number.isFinite(Number(raw.consoleErrors))
         ? Math.max(0, Number(raw.consoleErrors))
         : 0;
+      const retryCount = Number.isFinite(Number(raw.retryCount))
+        ? Math.max(0, Math.round(Number(raw.retryCount)))
+        : 0;
+      const strictModeViolation = Boolean(raw.strictModeViolation);
       const hydrated = raw.hydrated === false
         ? false
         : (String(row.meta || '').indexOf('UNHYDRATED') !== -1 ? false : true);
@@ -234,8 +246,8 @@
       const isFixedSleep = action === 'waitForTimeout';
       const isHttp5xx = httpStatus >= 500;
       const isAria = !isBrittle && ARIA_RE.test(selector);
-      const hasCritical = isDeadClick || isHttp5xx || consoleErrors > 0;
-      const hasWarn = isBrittle || isFixedSleep;
+      const hasCritical = isDeadClick || isHttp5xx || consoleErrors > 0 || strictModeViolation;
+      const hasWarn = isBrittle || isFixedSleep || retryCount >= 2;
 
       const startMs = cumulative;
       cumulative += durationMs;
@@ -250,6 +262,11 @@
         endMs: cumulative,
         httpStatus,
         consoleErrors,
+        retryCount,
+        strictModeViolation,
+        sourceFile: raw.sourceFile || null,
+        sourceLine: raw.sourceLine || null,
+        networkUrl: raw.networkUrl || null,
         hydrated,
         meta: String(row.meta || (durationMs + 'ms | HTTP ' + httpStatus + (hydrated ? '' : ' | UNHYDRATED'))),
         verdict,
@@ -284,6 +301,95 @@
     });
   }
 
+  async function importLocalFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    try {
+      const zipFile = files.find((f) => /\.zip$/i.test(f.name) || /zip/i.test(f.type || ''));
+      if (zipFile) {
+        setStatus('Inflating ' + zipFile.name + ' locally in-browser...', 'neutral');
+        const extracted = await Tool.extractTraceZip(zipFile, zipFile.name);
+        activePresetId = null;
+        lastSourceUri = zipFile.name;
+        applyInputData(extracted.payload);
+        updatePresetButtons();
+        const actLabel = extracted.actionCount === 1 ? '1 action' : extracted.actionCount + ' actions';
+        const netLabel = extracted.networkCount === 1 ? '1 network entry' : extracted.networkCount + ' network entries';
+        execute('Inflated ' + zipFile.name + ' (' + actLabel + ', ' + netLabel + ')');
+        return;
+      }
+
+      const traceFiles = files.filter((f) => /\.(trace|ndjson)$/i.test(f.name));
+      const networkFiles = files.filter((f) => /\.network$/i.test(f.name));
+      if (traceFiles.length) {
+        const traceTexts = await Promise.all(traceFiles.map((f) => f.text()));
+        const netTexts = await Promise.all(networkFiles.map((f) => f.text()));
+        const parsed = Tool.parsePlaywrightNdjson(traceTexts.join('\n'), netTexts.join('\n'), { source: traceFiles[0].name });
+        activePresetId = null;
+        lastSourceUri = traceFiles[0].name;
+        applyInputData({ asOf: parsed.asOf, source: parsed.source, records: parsed.records });
+        updatePresetButtons();
+        const actLabel = parsed.meta.actionCount === 1 ? '1 action' : parsed.meta.actionCount + ' actions';
+        const netLabel = parsed.meta.networkCount === 1 ? '1 network entry' : parsed.meta.networkCount + ' network entries';
+        execute('Parsed ' + traceFiles[0].name + ' (' + actLabel + ', ' + netLabel + ')');
+        return;
+      }
+
+      const f = files[0];
+      const buf = await f.arrayBuffer();
+      const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+      if (head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
+        setStatus('Inflating ' + f.name + ' locally in-browser...', 'neutral');
+        const extracted = await Tool.extractTraceZip(new Uint8Array(buf), f.name);
+        activePresetId = null;
+        lastSourceUri = f.name;
+        applyInputData(extracted.payload);
+        updatePresetButtons();
+        const actLabel = extracted.actionCount === 1 ? '1 action' : extracted.actionCount + ' actions';
+        const netLabel = extracted.networkCount === 1 ? '1 network entry' : extracted.networkCount + ' network entries';
+        execute('Inflated ' + f.name + ' (' + actLabel + ', ' + netLabel + ')');
+        return;
+      }
+
+      const raw = new TextDecoder('utf-8').decode(new Uint8Array(buf));
+      activePresetId = null;
+      lastSourceUri = f.name;
+      applyInputData(Tool.parseExternalFormat ? Tool.parseExternalFormat(raw, f.name) : raw);
+      updatePresetButtons();
+      execute('Imported local trace: ' + f.name);
+    } catch (err) {
+      setStatus('Import error: ' + ((err && err.message) || 'failed to parse artifact'), 'bad');
+    }
+  }
+
+  function bindDeckDragAndDrop() {
+    if (!inputDeck) return;
+    let dragDepth = 0;
+    inputDeck.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragDepth++;
+      inputDeck.classList.add('is-dragover');
+    });
+    inputDeck.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      inputDeck.classList.add('is-dragover');
+    });
+    inputDeck.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) inputDeck.classList.remove('is-dragover');
+    });
+    inputDeck.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      inputDeck.classList.remove('is-dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        importLocalFiles(e.dataTransfer.files);
+      }
+    });
+  }
+
   function renderPresets() {
     clearNode(presetBar);
     presetBar.appendChild(el('span', 'toolbar-label', 'Scenario Deck:'));
@@ -295,36 +401,23 @@
       btn.setAttribute('data-preset', pid);
       btn.addEventListener('click', () => {
         activePresetId = pid;
+        lastSourceUri = pid === 'raw-ndjson-trace' ? 'checkout.trace' : (pid + '.json');
         applyInputData(preset.input);
         updatePresetButtons();
-        setStatus('Loaded scenario preset: ' + preset.label, 'neutral');
-        execute();
+        execute('Loaded scenario preset: ' + preset.label);
       });
       presetBar.appendChild(btn);
     });
 
     const dropLabel = el('label', 'file-drop');
-    dropLabel.appendChild(el('span', '', '↑ Import local JSON'));
+    dropLabel.appendChild(el('span', '', '↑ Drop / Import trace.zip · .trace · JSON'));
     const fileIn = document.createElement('input');
     fileIn.type = 'file';
-    fileIn.accept = '.json,.txt,application/json';
+    fileIn.multiple = true;
+    fileIn.accept = '.zip,.trace,.ndjson,.network,.json,.txt,application/zip,application/json';
     fileIn.addEventListener('change', (ev) => {
-      const f = ev.target.files && ev.target.files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const raw = String(reader.result || '');
-        try {
-          activePresetId = null;
-          applyInputData(Tool.parseExternalFormat ? Tool.parseExternalFormat(raw, f.name) : raw);
-          updatePresetButtons();
-          setStatus('Imported local trace: ' + f.name, 'good');
-          execute();
-        } catch (err) {
-          setStatus('Import error: ' + err.message, 'bad');
-        }
-      };
-      reader.readAsText(f);
+      const list = ev.target.files;
+      if (list && list.length) importLocalFiles(list);
       fileIn.value = '';
     });
     dropLabel.appendChild(fileIn);
@@ -345,9 +438,33 @@
         metaNode.textContent = recs.length + ' step(s) · ' + raw.length + ' chars · valid JSON';
         return;
       }
+      if (parsed && typeof parsed === 'object' && typeof parsed.type === 'string') {
+        metaNode.textContent = '1 NDJSON event · ' + raw.length + ' chars · Playwright .trace';
+        return;
+      }
       metaNode.textContent = raw.length + ' chars · JSON object';
     } catch (_) {
-      metaNode.textContent = raw.length + ' chars · editing JSON...';
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let validNdjson = lines.length >= 2;
+      if (validNdjson) {
+        for (let i = 0; i < lines.length; i++) {
+          try {
+            const obj = JSON.parse(lines[i]);
+            if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+              validNdjson = false;
+              break;
+            }
+          } catch (__) {
+            validNdjson = false;
+            break;
+          }
+        }
+      }
+      if (validNdjson) {
+        metaNode.textContent = lines.length + ' NDJSON event(s) · ' + raw.length + ' chars · Playwright .trace';
+      } else {
+        metaNode.textContent = raw.length + ' chars · editing trace...';
+      }
     }
   }
 
@@ -396,6 +513,14 @@
 
     if (item.isFixedSleep) {
       pills.push({ text: 'FIXED SLEEP', cls: 'pill pill-amber' });
+    }
+
+    if (item.retryCount >= 2) {
+      pills.push({ text: item.retryCount + 'X RETRIES', cls: 'pill pill-amber' });
+    }
+
+    if (item.strictModeViolation) {
+      pills.push({ text: 'STRICT MODE', cls: 'pill pill-coral' });
     }
 
     if (item.isHttp5xx) {
@@ -495,21 +620,27 @@
     );
 
     const c4 = el('div', 'insp-cell');
+    const netSummary = 'HTTP ' + active.httpStatus + ' · ' + active.consoleErrors + ' console err' +
+      (active.retryCount >= 2 ? ' · ' + active.retryCount + 'x retries' : '') +
+      (active.strictModeViolation ? ' · strict violation' : '');
     c4.append(
-      el('span', 'insp-label', 'HTTP & Console'),
+      el('span', 'insp-label', 'HTTP, Console & Retries'),
       el(
         'span',
-        'insp-val ' + ((active.isHttp5xx || active.consoleErrors > 0) ? 'is-coral' : 'is-emerald'),
-        'HTTP ' + active.httpStatus + ' · ' + active.consoleErrors + ' console err'
+        'insp-val ' + ((active.isHttp5xx || active.consoleErrors > 0 || active.strictModeViolation) ? 'is-coral' : (active.retryCount >= 2 ? 'is-amber' : 'is-emerald')),
+        netSummary
       )
     );
 
     grid.append(c1, c2, c3, c4);
 
     const selRow = el('div', 'insp-cell');
+    const locSuffix = active.sourceFile
+      ? '  [' + active.sourceFile + (active.sourceLine ? ':' + active.sourceLine : '') + ']'
+      : (active.networkUrl ? '  [' + active.networkUrl + ']' : '');
     selRow.append(
       el('span', 'insp-label', 'Captured Locator / Target'),
-      el('span', 'insp-val', active.selector)
+      el('span', 'insp-val', active.selector + locSuffix)
     );
 
     box.append(head, grid, selRow);
@@ -625,15 +756,15 @@
     }
     raw.split('+').map((s) => s.trim()).filter(Boolean).forEach((part) => {
       let cls = 'pill pill-neutral';
-      if (/HYDRATION|5XX|CONSOLE/i.test(part)) cls = 'pill pill-coral';
-      else if (/BRITTLE|SLEEP/i.test(part)) cls = 'pill pill-amber';
+      if (/HYDRATION|5XX|CONSOLE|STRICT/i.test(part)) cls = 'pill pill-coral';
+      else if (/BRITTLE|SLEEP|RETRY/i.test(part)) cls = 'pill pill-amber';
       wrap.appendChild(el('span', cls, part));
     });
     return wrap;
   }
 
   function renderDomainPanel(result, input) {
-    const parsed = parseTraceSteps(input, result.domainRows);
+    const parsed = parseTraceSteps(input, result.domainRows, result.parsedRecords);
     lastSteps = parsed.steps;
     domRefs.waterfallRows = [];
     domRefs.tableRows = [];
@@ -894,7 +1025,7 @@
     output.appendChild(box);
   }
 
-  function renderResult(result, input) {
+  function renderResult(result, input, statusPrefix) {
     lastResult = result;
     lastInput = input;
     clearNode(output);
@@ -911,6 +1042,44 @@
     head.appendChild(left);
 
     const btnWrap = el('div', 'actions');
+
+    const sarifBtn = el('button', 'button button-export-sarif', 'Export SARIF 2.1.0 ↓');
+    sarifBtn.type = 'button';
+    sarifBtn.setAttribute('data-export-sarif', '1');
+    sarifBtn.addEventListener('click', () => {
+      const sarif = Tool.toSarif(lastResult, lastSourceUri);
+      downloadBlob(
+        spec.id.toLowerCase() + '-report.sarif.json',
+        JSON.stringify(sarif, null, 2),
+        'application/sarif+json;charset=utf-8'
+      );
+      const count = (sarif.runs && sarif.runs[0] && sarif.runs[0].results && sarif.runs[0].results.length) || 0;
+      setStatus('Exported OASIS SARIF 2.1.0 report (' + count + ' diagnostic result(s)).', 'good');
+    });
+    btnWrap.appendChild(sarifBtn);
+
+    const mdBtn = el('button', 'button button-export-md', 'Copy PR Markdown');
+    mdBtn.type = 'button';
+    mdBtn.setAttribute('data-copy-markdown', '1');
+    mdBtn.addEventListener('click', () => {
+      const md = Tool.toMarkdown(lastResult, lastSourceUri);
+      copyToClipboard(md, (ok) => {
+        mdBtn.textContent = ok ? 'Copied PR MD ✓' : 'Copy Failed';
+        mdBtn.classList.toggle('is-copied', ok);
+        setStatus(
+          ok
+            ? 'Copied GitHub PR Markdown diagnostic table to clipboard.'
+            : 'Clipboard copy unavailable in this browser context.',
+          ok ? 'good' : 'bad'
+        );
+        setTimeout(() => {
+          mdBtn.textContent = 'Copy PR Markdown';
+          mdBtn.classList.remove('is-copied');
+        }, 1800);
+      });
+    });
+    btnWrap.appendChild(mdBtn);
+
     const jsonBtn = el('button', 'button button-quiet', 'Export JSON Receipt ↓');
     jsonBtn.type = 'button';
     jsonBtn.setAttribute('data-export-json', '1');
@@ -920,7 +1089,7 @@
         JSON.stringify({
           format: '500-standalone-v3-receipt',
           generatedAt: new Date().toISOString(),
-          app: { id: spec.id, name: spec.name, mode: spec.mode, auditedScore: spec.score },
+          app: { id: spec.id, name: spec.name, mode: spec.mode, auditedScore: spec.score, version: Tool.version || '3.5.0' },
           input: lastInput,
           result: lastResult
         }, null, 2),
@@ -975,25 +1144,26 @@
     }
 
     syncSelectionHighlights();
+    const baseMsg = (result.findings || []).length + ' finding(s) · Case gate: ' + result.case.gate;
     setStatus(
-      (result.findings || []).length + ' finding(s) · Case gate: ' + result.case.gate,
-      result.case.gate === 'Ready' ? 'good' : 'neutral'
+      statusPrefix ? statusPrefix + ' · ' + baseMsg : baseMsg,
+      statusPrefix ? 'good' : (result.case.gate === 'Ready' ? 'good' : 'neutral')
     );
   }
 
-  function execute() {
+  function execute(statusPrefix) {
     try {
       const input = collectInput();
       const result = Tool.run(input);
       activeSeverity = 'all';
       selectedStep = null;
-      renderResult(result, input);
+      renderResult(result, input, typeof statusPrefix === 'string' ? statusPrefix : '');
     } catch (err) {
       clearNode(output);
       const box = el('div', 'error-box');
       box.append(
         el('strong', '', 'Input validation blocked execution'),
-        el('p', '', (err && err.message) || 'Invalid Playwright trace JSON.')
+        el('p', '', (err && err.message) || 'Invalid Playwright trace JSON / NDJSON.')
       );
       output.appendChild(box);
       setStatus('Validation error: ' + ((err && err.message) || 'check input'), 'bad');
@@ -1002,14 +1172,15 @@
 
   sampleBtn.addEventListener('click', () => {
     activePresetId = (spec.presets && spec.presets[0] && spec.presets[0].id) || null;
+    lastSourceUri = 'sample.json';
     applyInputData(spec.sample);
     updatePresetButtons();
-    setStatus('Seeded sample loaded.', 'neutral');
-    execute();
+    execute('Seeded sample loaded');
   });
 
   clearBtn.addEventListener('click', () => {
     activePresetId = null;
+    lastSourceUri = 'trace.json';
     selectedStep = null;
     updatePresetButtons();
     fields.querySelectorAll('[data-key]').forEach((ctrl) => {
@@ -1017,11 +1188,11 @@
       else ctrl.value = '';
       ctrl.dispatchEvent(new Event('input'));
     });
-    renderEmptyState('Flight-recorder buffer cleared.', 'Paste a Playwright JSON trace, import a local file, or pick a scenario preset above.');
+    renderEmptyState('Flight-recorder buffer cleared.', 'Drop a Playwright trace.zip, paste raw .trace NDJSON or JSON, or pick a scenario preset above.');
     setStatus('Cleared input fields.', 'neutral');
   });
 
-  runBtn.addEventListener('click', execute);
+  runBtn.addEventListener('click', () => execute());
 
   fields.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -1030,6 +1201,7 @@
     }
   });
 
+  bindDeckDragAndDrop();
   renderPresets();
   applyInputData(spec.sample);
   execute();

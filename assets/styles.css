@@ -416,12 +416,39 @@ code, kbd {
 
 /* ---------- Input & Scenario Deck ---------- */
 .input-deck {
+  position: relative;
   border-radius: var(--radius);
   background: var(--panel);
   border: 1px solid var(--line-strong);
   border-top: 2px solid var(--cyan);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.32);
   overflow: hidden;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+
+.input-deck.is-dragover {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35), 0 18px 48px rgba(34, 211, 238, 0.18);
+}
+
+.input-deck.is-dragover::after {
+  content: "DROP PLAYWRIGHT TRACE.ZIP · .TRACE NDJSON · .JSON (100% LOCAL IN-BROWSER)";
+  position: absolute;
+  inset: 10px;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  text-align: center;
+  border-radius: 8px;
+  border: 2px dashed var(--cyan);
+  background: rgba(7, 13, 20, 0.92);
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  pointer-events: none;
 }
 
 .deck-head {
@@ -484,6 +511,36 @@ code, kbd {
 .button-quiet {
   background: rgba(7, 13, 20, 0.55);
   color: var(--ink-soft);
+}
+
+.button-export-sarif {
+  border-color: rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.11);
+  color: #cffafe;
+}
+
+.button-export-sarif:hover {
+  border-color: var(--cyan);
+  background: rgba(34, 211, 238, 0.2);
+  color: #ffffff;
+}
+
+.button-export-md {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.1);
+  color: #d1fae5;
+}
+
+.button-export-md:hover {
+  border-color: var(--emerald);
+  background: rgba(52, 211, 153, 0.2);
+  color: #ffffff;
+}
+
+.button-export-md.is-copied {
+  border-color: var(--emerald);
+  background: rgba(52, 211, 153, 0.26);
+  color: #ffffff;
 }
 
 .button-run {

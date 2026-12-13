@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Playwright Trace Forensics — Flight-recorder diagnostics for locator fragility, pre-hydration dead clicks, hardcoded waits, and HTTP 5xx waterfall faults.">
+  <meta name="description" content="Playwright Trace Forensics — Flight-recorder diagnostics for trace.zip, .trace NDJSON, locator fragility, retry stalls, pre-hydration dead clicks, hardcoded waits, and HTTP 5xx waterfall faults.">
   <title>T142 · Playwright Trace Forensics</title>
   <link rel="stylesheet" href="./assets/styles.css">
 </head>
@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="topbar-left">
-        <a class="brand" href="https://navigatorslab.com/Playwright-Trace-Forensics" aria-label="Back to NavigatorsLab tools catalog">
+        <a class="brand" href="https://navigatorslab.com/Playwright-Trace-Forensics" aria-label="Back to 500 standalone tools catalog">
           <span class="brand-mark" aria-hidden="true">NL</span>
           <span class="brand-copy">
             <strong>NavigatorsLab</strong>
@@ -92,11 +92,11 @@
       </aside>
     </header>
 
-    <section class="input-deck" aria-labelledby="workbench-title">
+    <section class="input-deck" id="input-deck" aria-labelledby="workbench-title">
       <div class="deck-head">
         <div class="deck-title-group">
-          <p class="eyebrow">Flight-Recorder Capture Deck</p>
-          <h2 id="workbench-title">Playwright / Cypress Step Trace Steps (JSON)</h2>
+          <p class="eyebrow">Flight-Recorder Capture Deck · Drop trace.zip or .trace</p>
+          <h2 id="workbench-title">Playwright trace.zip / .trace NDJSON / Step JSON</h2>
         </div>
         <div class="actions">
           <button class="button button-quiet" id="load-sample" type="button">Load sample ↺</button>
@@ -123,10 +123,10 @@
           <div class="protocol-box">
             <p class="eyebrow">4-Stage Forensic Check</p>
             <ol class="protocol-steps">
-              <li>Parse step timeline (<code>action</code>, <code>selector</code>, <code>hydrated</code>, <code>durationMs</code>, <code>httpStatus</code>, <code>consoleErrors</code>).</li>
+              <li>Inflate <code>trace.zip</code> or parse raw <code>.trace</code> NDJSON / step JSON locally (zero uploads).</li>
               <li>Score locator fragility and synthesize semantic <code>getByRole</code> replacements.</li>
-              <li>Flag pre-hydration dead clicks (<code>hydrated === false</code> on interactive steps).</li>
-              <li>Correlate hardcoded <code>waitForTimeout</code> sleeps with HTTP 5xx and JS faults.</li>
+              <li>Flag pre-hydration dead clicks (<code>hydrated === false</code>) and locator retry stalls.</li>
+              <li>Correlate hardcoded <code>waitForTimeout</code> sleeps with HTTP 5xx faults and export SARIF 2.1.0 / PR Markdown.</li>
             </ol>
           </div>
         </aside>
@@ -137,14 +137,14 @@
       <div class="empty-result">
         <span class="empty-mark" aria-hidden="true">◎</span>
         <h2>Flight recorder armed.</h2>
-        <p>Select a scenario preset, drop a local JSON trace, or run the seeded sample.</p>
+        <p>Select a scenario preset, drop a Playwright <code>trace.zip</code>, <code>.trace</code> NDJSON, or JSON trace, or run the seeded sample.</p>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="footer-inner">
-      <span>T142 · Playwright Trace Forensics (v3.0)</span>
+      <span>T142 · Playwright Trace Forensics (v3.5)</span>
       <span>100% Local &amp; Offline · Zero Dependencies · Strict CSP</span>
       <a href="https://navigatorslab.com/Playwright-Trace-Forensics">NavigatorsLab Catalog →</a>
     </div>

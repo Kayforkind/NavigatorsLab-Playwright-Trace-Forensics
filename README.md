@@ -179,3 +179,8 @@ if (report.case.gate === 'Blocked') process.exit(1);
 | 📡 **Flake Radar** | Expose retry-masked CI flakes, compute transition entropy & enforce quarantine SLAs | [Open](https://navigatorslab.com/Flake-Radar) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Flake-Radar) |
 | 📖 **Playwright Trace Forensics Guide** | Full 4-step workflow guide, specs & conceptual architecture | [Guide](https://navigatorslab.com/apps/playwright-trace-forensics/) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Playwright-Trace-Forensics) |
 | 🧭 **All 29 NavigatorsLab Tools** | Explore all Dev & QA sandboxes, privacy utilities & studios | [Catalog](https://navigatorslab.com/#catalog) | [Repo](https://github.com/Kayforkind/NavigatorsLab-Tools) |
+
+## What's New in v3.5.0
+
+- Native Playwright `trace.zip` zero-dep inflation (`DecompressionStream`), `.trace` NDJSON + `.network` 5xx correlation, retry-stall & strict-mode detection, OASIS SARIF `2.1.0` export, and PR Markdown summary.
+- Compatible with local zero-dependency CLI (`--sarif`, `--md`) and MCP stdio server.
