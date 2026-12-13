@@ -1,0 +1,38 @@
+{
+  "appId": "T142",
+  "name": "Playwright Trace Forensics",
+  "mode": "audit",
+  "expectedMinFindings": 1,
+  "input": {
+    "asOf": "2026-11-10",
+    "records": [
+      {
+        "step": "1. Open checkout",
+        "action": "goto",
+        "selector": "/checkout",
+        "hydrated": true,
+        "durationMs": 410,
+        "httpStatus": 200,
+        "consoleErrors": 0
+      },
+      {
+        "step": "2. Click Pay Now",
+        "action": "click",
+        "selector": "div.css-89af2 > button:nth-child(2)",
+        "hydrated": false,
+        "durationMs": 140,
+        "httpStatus": 200,
+        "consoleErrors": 1
+      },
+      {
+        "step": "3. Blind wait",
+        "action": "waitForTimeout",
+        "selector": "3000ms",
+        "hydrated": true,
+        "durationMs": 3000,
+        "httpStatus": 502,
+        "consoleErrors": 0
+      }
+    ]
+  }
+}

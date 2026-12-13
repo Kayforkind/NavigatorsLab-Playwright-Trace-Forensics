@@ -1,0 +1,38 @@
+{
+  "name": "navigatorslab-playwright-trace-forensics",
+  "version": "1.0.0",
+  "description": "Playwright Trace Forensics — Pinpoint pre-hydration dead clicks, brittle selectors & 5xx trace waterfalls locally. Free, MIT open-source, 100% in-browser.",
+  "homepage": "https://navigatorslab.com/Playwright-Trace-Forensics",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kayforkind/NavigatorsLab-Playwright-Trace-Forensics.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Kayforkind/NavigatorsLab-Playwright-Trace-Forensics/issues"
+  },
+  "license": "MIT",
+  "author": "NavigatorsLab <https://navigatorslab.com>",
+  "keywords": [
+    "playwright",
+    "cypress",
+    "e2e-testing",
+    "qa-tools",
+    "trace-analyzer",
+    "aria",
+    "hydration",
+    "navigatorslab-tools",
+    "client-side",
+    "offline-first",
+    "zero-dependencies",
+    "mit-license"
+  ],
+  "main": "logic.js",
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node --test test.cjs",
+    "check": "node --check logic.js && node --check assets/app.js && node --check server.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
